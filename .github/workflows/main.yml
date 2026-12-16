@@ -1,58 +1,70 @@
-name: Build
+
+name: Build PhpServerIDE
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ "main" ]
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Unzip project
+      - name: Extract project ZIP
         run: |
-          ZIP_FILE=$(ls *.zip | head -n 1)
-          echo "Unzipping $ZIP_FILE"
-          unzip -q -o "$ZIP_FILE"
+          test -f PhpServerIDE.zip
+          unzip -q PhpServerIDE.zip -d .
+          test -f PhpServerIDE/settings.gradle
+          test -f PhpServerIDE/app/build.gradle
 
-      - uses: actions/setup-node@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
           node-version: '20'
 
-      - name: Build editor
-        working-directory: PhpServerIDE/editor-web
-        run: |
-          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
-          npm test --if-present
-          npm run build
-
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install editor dependencies
+        working-directory: PhpServerIDE/editor-web
+        run: npm install --no-audit --no-fund
+
+      - name: Test autocomplete
+        working-directory: PhpServerIDE/editor-web
+        run: npm test
+
+      - name: Build editor
+        working-directory: PhpServerIDE/editor-web
+        run: npm run build
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.5'
 
-      - name: Build APK
+      - name: Build Android APK
         working-directory: PhpServerIDE
-        run: |
-          if [ -f ./gradlew ]; then
-            chmod +x ./gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
+        run: gradle assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: PhpServerIDE-debug
+          name: PhpServerIDE-debug-apk
           path: PhpServerIDE/app/build/outputs/apk/debug/*.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: editor-bundle
-          path: PhpServerIDE/app/src/main/assets/editor
+          if-no-files-found: error
