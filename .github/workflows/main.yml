@@ -1,5 +1,5 @@
 
-name: Build PhpServerIDE
+name: Build PhpServerIDE ZIP
 
 on:
   push:
@@ -13,33 +13,23 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Prepare Project ZIP
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP
+      - name: Extract project
         run: |
           test -f PhpServerIDE.zip
           unzip -q PhpServerIDE.zip -d .
-          test -f PhpServerIDE/settings.gradle
-          test -f PhpServerIDE/app/build.gradle
+          test -f PhpServerIDE/editor-web/package.json
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Install editor dependencies
         working-directory: PhpServerIDE/editor-web
@@ -53,18 +43,16 @@ jobs:
         working-directory: PhpServerIDE/editor-web
         run: npm run build
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.5'
+      - name: Create final ZIP
+        run: |
+          zip -r PhpServerIDE-ready.zip PhpServerIDE \
+            -x "*/node_modules/*" \
+               "*/.gradle/*" \
+               "*/build/*"
 
-      - name: Build Android APK
-        working-directory: PhpServerIDE
-        run: gradle assembleDebug
-
-      - name: Upload APK
+      - name: Upload ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: PhpServerIDE-debug-apk
-          path: PhpServerIDE/app/build/outputs/apk/debug/*.apk
+          name: PhpServerIDE-ready
+          path: PhpServerIDE-ready.zip
           if-no-files-found: error
