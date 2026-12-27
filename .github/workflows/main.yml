@@ -6,6 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: unzip -o DocScan-android.zip
+      - run: sed -i 's/minSdk 21/minSdk 23/' DocScan/app/build.gradle
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
