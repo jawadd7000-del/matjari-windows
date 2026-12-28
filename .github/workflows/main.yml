@@ -1,22 +1,44 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build DocScanPro Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build-windows:
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -o DocScan-android.zip
-      - run: sed -i 's/minSdk 21/minSdk 23/' DocScan/app/build.gradle
-      - uses: actions/setup-java@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract DocScanPro ZIP
+        shell: pwsh
+        run: |
+          if (Test-Path "DocScanPro-Windows-GitHub-PrintStudio.zip") {
+            Expand-Archive -Path "DocScanPro-Windows-GitHub-PrintStudio.zip" -DestinationPath "." -Force
+          } else {
+            Write-Error "File DocScanPro-Windows-GitHub-PrintStudio.zip not found in repo root!"
+            exit 1
+          }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          node-version: '20'
+
+      - name: Install dependencies
+        working-directory: desktop-windows
+        run: npm install
+
+      - name: Build Windows installer
+        working-directory: desktop-windows
+        run: npm run dist:win
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
         with:
-          gradle-version: '8.7'
-      - run: gradle :app:assembleDebug
-        working-directory: DocScan
-      - uses: actions/upload-artifact@v4
-        with:
-          name: DocScan-apk
-          path: DocScan/app/build/outputs/apk/debug/app-debug.apk
+          name: DocScanPro-Windows-x64
+          path: desktop-windows/dist/*.exe
